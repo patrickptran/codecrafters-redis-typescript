@@ -1,33 +1,92 @@
-[![progress-banner](https://backend.codecrafters.io/progress/redis/5edeec22-52e2-4a8e-8aee-e8a780537812)](https://app.codecrafters.io/users/patrickptran?r=2qF)
+# Redis-Inspired In-Memory Database
 
-This is a starting point for TypeScript solutions to the
-["Build Your Own Redis" Challenge](https://codecrafters.io/challenges/redis).
+A Redis-compatible in-memory database built from scratch in TypeScript.
 
-In this challenge, you'll build a toy Redis clone that's capable of handling
-basic commands like `PING`, `SET` and `GET`. Along the way we'll learn about
-event loops, the Redis protocol and more.
+The goal was to understand how high-performance in-memory data stores actually work — the protocol, the data structures, concurrency, transactions, and replication — by implementing the core pieces myself.
 
-**Note**: If you're viewing this repo on GitHub, head over to
-[codecrafters.io](https://codecrafters.io) to try the challenge.
+## Features
 
-# Passing the first stage
+### Data Types & Commands
+- **Strings**: `SET`, `GET`, `INCR`, `SET` with `PX` expiry, `TYPE`
+- **Lists**: `RPUSH`, `LPUSH`, `LRANGE`, `LLEN`, `LPOP`, `BLPOP` (blocking)
+- **Streams**: `XADD` (with auto-generated IDs), `XRANGE`, `XREAD` (including blocking reads and `$`)
 
-The entry point for your Redis implementation is in `app/main.ts`. Study and
-uncomment the relevant code, and push your changes to pass the first stage:
+### Transactions & Concurrency Control
+- Full transaction support: `MULTI`, `EXEC`, `DISCARD`
+- Command queueing during transactions
+- Optimistic locking with `WATCH` / `UNWATCH` and key modification tracking
 
-```sh
-git commit -am "pass 1st stage" # any msg
-git push origin master
+### Replication
+- Master/replica roles
+- Replication handshake (`PING` → `REPLCONF` → `PSYNC`)
+- Empty RDB transfer
+- Command propagation from master to connected replicas
+- `INFO replication`
+
+### Protocol & Networking
+- RESP protocol encoding/decoding
+- Concurrent client handling over TCP
+- Proper error replies and edge-case handling
+
+## Tech Stack
+
+- **Language**: TypeScript
+- **Runtime**: Bun
+- **Networking**: Node.js `net` module
+- **Architecture**: Command pattern with separate handlers for strings, lists, streams, transactions, and replication
+
+## Project Structure
+
+```text
+app/
+├── main.ts                      # TCP server entry point & CLI argument parsing
+├── main.test.ts
+├── command.ts                   # Central command router
+├── types.ts
+├── config/
+│   └── server-config.ts         # Server configuration (port, role, replication settings)
+├── commands/
+│   ├── string-commands.ts       # SET, GET, INCR, expiry
+│   ├── list-commands.ts         # RPUSH, LPUSH, LRANGE, LLEN, LPOP, BLPOP
+│   ├── stream-commands.ts       # XADD, XRANGE, XREAD (blocking)
+│   ├── transaction-commands.ts  # MULTI, EXEC, DISCARD, command queueing
+│   ├── watch-commands.ts        # WATCH / UNWATCH + key modification tracking
+│   └── replication-manager.ts   # Handshake, PSYNC, command propagation
+└── utils/
+    └── parser.ts                # RESP encoding / decoding
 ```
 
-That's all!
+## Running Locally
 
-# Stage 2 & beyond
+```bash
+# Requires Bun
+bun install
+bun run app/main.ts
 
-Note: This section is for stages 2 and beyond.
+# Or with custom port
+bun run app/main.ts --port 6380
 
-1. Ensure you have `bun (1.3)` installed locally
-1. Run `./your_program.sh` to run your Redis server, which is implemented in
-   `app/main.ts`.
-1. Commit your changes and run `git push origin master` to submit your solution
-   to CodeCrafters. Test output will be streamed to your terminal.
+# Run as replica
+bun run app/main.ts --port 6381 --replicaof "localhost 6379"
+```
+
+You can then connect with any Redis client:
+
+```bash
+redis-cli -p 6379
+```
+
+## What I Learned
+
+Building this forced me to go deeper than just calling Redis APIs:
+
+- How the RESP protocol is framed and parsed over TCP
+- Designing concurrent access to shared in-memory state
+- Implementing blocking commands (`BLPOP`, blocking `XREAD`) correctly
+- Transaction isolation and optimistic concurrency control
+- The mechanics of Redis replication (handshake, offset, command propagation)
+
+## Disclaimer
+
+This is a learning project, not a production Redis replacement.  
+It implements a substantial subset of Redis behavior for educational purposes.
